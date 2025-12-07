@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"> 
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دوري العلوم - أ. عبدالرحمن صحفان</title>
+<style>
+  /* === تنسيقات عامة === */
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #2c3e50;
+    color: white;
+    margin: 0;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* === اللوحة الجانبية === */
+  .sidebar {
+    width: 250px;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-left: 2px solid #34495e;
+    box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+    z-index: 100;
+    flex-shrink: 0;
+    padding-bottom: 70px; /* مساحة للشريط السفلي */
+  }
+
+  .game-title {
+    font-size: 24px; color: #f1c40f; margin-bottom: 10px;
+    text-align: center; font-weight: bold;
+    text-shadow: 2px 2px 4px #000;
+  }
+
+  .credits {
+    font-size: 15px; color: #ecf0f1; margin-bottom: 20px;
+    text-align: center; border-bottom: 1px solid #7f8c8d;
+    padding-bottom: 15px; width: 100%;
+    line-height: 1.6;
+  }
+  .credits span { color: #2ecc71; font-weight: bold; font-size: 17px; }
+
+  .score-card {
+    background: rgba(255,255,255,0.1); padding: 10px;
+    border-radius: 10px; width: 90%; margin-bottom: 10px; text-align: center;
+  }
+  .score-value { font-size: 32px; font-weight: bold; }
+  .green-card { border-right: 5px solid #27ae60; }
+  .blue-card { border-right: 5px solid #2980b9; }
+
+  .spin-btn {
+    background: linear-gradient(135deg, #e67e22, #d35400);
+    color: white; border: none; padding: 12px 20px;
+    border-radius: 50px; font-size: 16px; font-weight: bold;
+    cursor: pointer; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+    transition: transform 0.2s; margin: 15px 0; width: 90%;
+    animation: pulse 2s infinite;
+  }
+  .spin-btn:hover { transform: scale(1.05); }
+  .spin-btn:disabled { background: #7f8c8d; cursor: not-allowed; animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(230, 126, 34, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(230, 126, 34, 0); } 100% { box-shadow: 0 0 0 0 rgba(230, 126, 34, 0); } }
+
+  .turn-display {
+    margin-top: auto; width: 100%; padding: 15px;
+    border-radius: 8px; text-align: center; font-weight: bold; font-size: 18px;
+    background-color: #27ae60; box-shadow: 0 0 10px #27ae60;
+    transition: background-color 0.3s;
+  }
+
+  /* === منطقة اللعب === */
+  .main-area {
+    flex-grow: 1; display: flex; justify-content: center; align-items: center;
+    position: relative; background: radial-gradient(circle, #34495e 0%, #2c3e50 100%);
+    overflow: hidden;
+    padding-bottom: 50px; 
+  }
+
+  .grid-wrapper { transform-origin: center; transition: transform 0.3s; }
+  .grid-container { direction: ltr; padding: 20px; } 
+  
+  /* --- التعديل الأساسي هنا: زيادة العرض --- */
+  .honeycomb { 
+    display: flex; 
+    flex-wrap: wrap; 
+    width: 600px; /* زيادة العرض لضمان احتواء 5 خلايا والصفوف المزاحة */
+    justify-content: flex-start;
+  } 
+
+  .hex {
+    position: relative; width: 100px; height: 110px;
+    background-color: #f1c40f; margin: 2px;
+    display: flex; align-items: center; justify-content: center;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    cursor: pointer; font-size: 24px; font-weight: bold; color: #333;
+    margin-bottom: -22px; transition: all 0.1s; user-select: none;
+  }
+  
+  /* إزاحة الصفوف الزوجية (تبدأ من العنصر 6، 16، 26) */
+  .honeycomb .hex:nth-child(10n + 6) { 
+    margin-left: 54px; /* نصف عرض الخلية + الهامش */
+  }
+  
+  .hex:hover { transform: scale(1.1); z-index: 10; filter: brightness(1.1); }
+  .hex.green { background-color: #27ae60; color: white; cursor: default; }
+  .hex.blue { background-color: #2980b9; color: white; cursor: default; }
+  .hex.blocked { background-color: #c0392b; color: white; cursor: default; }
+  .hex.highlight { background-color: #fff !important; color: #333 !important; z-index: 20; transform: scale(1.2); box-shadow: 0 0 20px #fff; }
+
+  /* === الشريط المتحرك === */
+  .marquee-footer {
+    position: fixed; bottom: 0; left: 0; width: 100%;
+    background-color: #1a252f; border-top: 4px solid #f1c40f;
+    color: #f1c40f; padding: 12px 0;
+    overflow: hidden; white-space: nowrap; z-index: 500;
+    box-shadow: 0 -5px 15px rgba(0,0,0,0.5);
+  }
+  .marquee-content {
+    display: inline-block; padding-left: 100%;
+    animation: scroll-text 20s linear infinite;
+    font-size: 24px; font-weight: bold;
+    font-family: 'Tajawal', 'Segoe UI', sans-serif;
+  }
+  @keyframes scroll-text { 0% { transform: translate(0, 0); } 100% { transform: translate(-100%, 0); } }
+
+  /* === التجاوب === */
+  @media (max-width: 1200px) { .grid-wrapper { transform: scale(0.9); } }
+  @media (max-width: 1000px) { .grid-wrapper { transform: scale(0.75); } }
+  @media (max-width: 800px) { 
+    .grid-wrapper { transform: scale(0.6); } 
+    .sidebar { width: 160px; }
+  }
+
+  /* === النوافذ === */
+  .modal {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.9); z-index: 2000;
+    justify-content: center; align-items: center; direction: rtl;
+  }
+  .modal-content {
+    background: white; color: #333; padding: 25px; border-radius: 12px;
+    width: 90%; max-width: 600px; text-align: center; border-top: 8px solid #f1c40f;
+  }
+  .options button {
+    width: 100%; padding: 15px; margin: 6px 0; font-size: 18px;
+    border: 1px solid #bdc3c7; border-radius: 8px; cursor: pointer; background: #ecf0f1;
+  }
+  .options button:hover { background: #ffeaa7; }
+
+  #winnerModal {
+    background: rgba(0,0,0,0.85); display: none; flex-direction: column; 
+    justify-content: center; align-items: center; z-index: 3000;
+  }
+  canvas { position: absolute; top: 0; left: 0; z-index: 2900; pointer-events: none; }
+  .winner-box {
+    z-index: 3100; text-align: center; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px);
+    padding: 40px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.3); color: white;
+  }
+  .sound-btn { position: absolute; top: 10px; left: 10px; background: none; border: none; font-size: 24px; cursor: pointer; color: #fff; opacity: 0.7; }
+</style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <div class="game-title">🏆 دوري العلوم</div>
+    <div class="credits">إعداد وتصميم<br><span>الأستاذ/ عبدالرحمن صحفان</span></div>
+
+    <div class="score-card green-card">
+      <div style="font-size:14px">الفريق الأخضر</div>
+      <div class="score-value" id="scoreGreen">0</div>
+    </div>
+    <div class="score-card blue-card">
+      <div style="font-size:14px">الفريق الأزرق</div>
+      <div class="score-value" id="scoreBlue">0</div>
+    </div>
+    
+    <button class="spin-btn" id="spinBtn" onclick="spinRoulette()">اختيار عشوائي 🎲</button>
+
+    <div style="font-size: 12px; margin: 10px 0; color: #bdc3c7; text-align:center">
+      🟢 الأخضر: يمين ↔ يسار <br>
+      🔵 الأزرق: أعلى ↕ أسفل
+    </div>
+
+    <div id="turnDisplay" class="turn-display">الدور: الأخضر 🟢</div>
+  </div>
+
+  <div class="main-area">
+    <button class="sound-btn" onclick="testSound()" title="تفعيل الصوت">🔊</button>
+    <div class="grid-wrapper">
+      <div class="grid-container">
+        <div class="honeycomb" id="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="marquee-footer">
+    <div class="marquee-content">
+      متوسطة الأمير سلطان بالربيان  🌟  مسابقة دوري العلوم  🌟  متوسطة الأمير سلطان بالربيان
+    </div>
+  </div>
+
+  <div class="modal" id="qModal">
+    <div class="modal-content">
+      <h3 id="qTitle" style="color:#7f8c8d; margin:0">سؤال</h3>
+      <h2 id="qText" style="margin: 20px 0; font-size: 22px;">...</h2>
+      <div class="options" id="qOptions"></div>
+      <button onclick="closeModal()" style="margin-top:15px; background:#e74c3c; color:white; border:none; padding:10px 30px; border-radius:5px; cursor:pointer">إلغاء</button>
+    </div>
+  </div>
+
+  <div class="modal" id="winnerModal">
+    <canvas id="fireworksCanvas"></canvas>
+    <div class="winner-box">
+      <h1 id="winnerText" style="font-size: 50px; text-shadow: 0 0 20px gold; margin:0;"></h1>
+      <div style="font-size: 100px; margin: 20px;">🏆</div>
+      <div style="font-size: 16px; margin-top: 20px; color: #bdc3c7;">تصميم: أ. عبدالرحمن صحفان</div>
+      <div style="font-size: 18px; margin-top: 10px; color: #f1c40f; font-weight:bold;">متوسطة الأمير سلطان بالربيان</div>
+      <button onclick="location.reload()" style="padding:15px 40px; font-size:24px; border-radius:50px; border:none; background:#f1c40f; margin-top:20px; cursor:pointer; font-weight:bold; color:#333;">لعب مرة أخرى ↻</button>
+    </div>
+  </div>
+
+<script>
+  // === الصوت ===
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playTone(freq, type, duration, vol=0.1) {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  }
+  function playClick() { playTone(800, 'sine', 0.05, 0.05); } 
+  function playCorrect() { playTone(600, 'sine', 0.1); setTimeout(()=>playTone(1200,'sine',0.2), 100); }
+  function playWrong() { playTone(150, 'sawtooth', 0.3); playTone(100, 'sawtooth', 0.3); }
+  function playExplosion() {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const bufferSize = audioCtx.sampleRate * 2; 
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = audioCtx.createBufferSource(); noise.buffer = buffer;
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1000;
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+    noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination); noise.start();
+  }
+  function testSound() { playClick(); }
+
+  // === الألعاب النارية ===
+  const canvas = document.getElementById('fireworksCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+  function createFirework(x, y) {
+    const particleCount = 50; const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff'];
+    for (let i = 0; i < particleCount; i++) {
+      particles.push({x: x, y: y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, alpha: 1, color: colors[Math.floor(Math.random()*colors.length)]});
+    }
+    playExplosion();
+  }
+  function animateFireworks() {
+    if(document.getElementById('winnerModal').style.display !== 'flex') return;
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = particles.length - 1; i >= 0; i--) {
+      let p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.alpha -= 0.01;
+      ctx.fillStyle = p.color; ctx.globalAlpha = p.alpha; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill();
+      if (p.alpha <= 0) particles.splice(i, 1);
+    }
+    requestAnimationFrame(animateFireworks);
+  }
+  function startFireworksLoop() {
+    setInterval(() => { if(document.getElementById('winnerModal').style.display === 'flex') createFirework(Math.random()*canvas.width, Math.random()*canvas.height/2); }, 800); animateFireworks();
+  }
+
+  // === منطق اللعبة ===
+  const GRID_SIZE = 5; 
+  const TOTAL = 25;
+  let turn = 'green';
+  let scores = { green: 0, blue: 0 };
+  let state = Array(TOTAL).fill(null);
+  let activeIdx = null;
+  let isSpinning = false; 
+
+  const questions = [
+    { t: "وحدة قياس القوة؟", o: ["النيوتن", "الجول"], a: 0 },
+    { t: "لكل فعل رد فعل.. قانون نيوتن:", o: ["الثالث", "الأول"], a: 0 },
+    { t: "جسيمات موجبة في النواة؟", o: ["البروتونات", "الإلكترونات"], a: 0 },
+    { t: "العدد الذري هو عدد..", o: ["البروتونات", "النيوترونات"], a: 0 },
+    { t: "عناصر المجموعة 18 تسمى؟", o: ["الغازات النبيلة", "الهالوجينات"], a: 0 },
+    { t: "صيغة ملح الطعام؟", o: ["NaCl", "KCl"], a: 0 },
+    { t: "صيغة الماء؟", o: ["H2O", "HO"], a: 0 },
+    { t: "رمز الحديد؟", o: ["Fe", "F"], a: 0 },
+    { t: "رمز الذهب؟", o: ["Au", "Ag"], a: 0 },
+    { t: "تفاعل يطلق حرارة؟", o: ["طارد للطاقة", "ماص للطاقة"], a: 0 },
+    { t: "مواد تسرع التفاعل؟", o: ["المحفزات", "المثبطات"], a: 0 },
+    { t: "تحول من صلب لسائل؟", o: ["انصهار", "تجمد"], a: 0 },
+    { t: "وحدة قياس الكتلة؟", o: ["كجم", "نيوتن"], a: 0 },
+    { t: "قوة تعيق الحركة؟", o: ["الاحتكاك", "القصور"], a: 0 },
+    { t: "أكبر كواكب المجموعة الشمسية؟", o: ["المشتري", "زحل"], a: 0 },
+    { t: "غاز ضروري للتنفس؟", o: ["الأكسجين", "النيتروجين"], a: 0 },
+    { t: "وحدة التيار الكهربائي؟", o: ["الأمبير", "الفولت"], a: 0 },
+    { t: "جهاز يقيس الزلازل؟", o: ["السيسموجراف", "البارومتر"], a: 0 },
+    { t: "حمض المعدة هو؟", o: ["HCl", "H2SO4"], a: 0 },
+    { t: "السرعة المتجهة تحدد بـ..", o: ["المقدار والاتجاه", "المقدار فقط"], a: 0 },
+    { t: "الرابطة في الماء؟", o: ["تساهمية", "أيونية"], a: 0 },
+    { t: "عدد الكروموسومات في الإنسان؟", o: ["46", "23"], a: 0 },
+    { t: "عنصر سائل في حرارة الغرفة؟", o: ["الزئبق", "الحديد"], a: 0 },
+    { t: "وحدة قياس الضغط؟", o: ["الباسكال", "الجول"], a: 0 },
+    { t: "مكتشف الجاذبية؟", o: ["نيوتن", "أينشتاين"], a: 0 }
+  ];
+  while(questions.length < TOTAL) questions.push(questions[0]);
+  questions.sort(() => Math.random() - 0.5);
+
+  (function initGame() {
+    const grid = document.getElementById('grid');
+    for(let i=0; i<TOTAL; i++) {
+      let d = document.createElement('div');
+      d.className = 'hex';
+      d.innerText = i+1;
+      d.onclick = () => { if(!isSpinning) clickCell(i); }; 
+      grid.appendChild(d);
+    }
+  })();
+
+  function spinRoulette() {
+    if (isSpinning) return;
+    const availableCells = [];
+    state.forEach((val, idx) => { if (val === null) availableCells.push(idx); });
+    if (availableCells.length === 0) { alert("انتهت اللعبة!"); return; }
+
+    isSpinning = true;
+    document.getElementById('spinBtn').disabled = true;
+    const cells = document.querySelectorAll('.hex');
+    let speed = 50; 
+    let rounds = 0;
+    let maxRounds = 15 + Math.floor(Math.random() * 10); 
+    let currentHighlight = -1;
+
+    function step() {
+        if (currentHighlight !== -1) {
+            cells[availableCells[currentHighlight]].classList.remove('highlight');
+        }
+        currentHighlight = (currentHighlight + 1) % availableCells.length;
+        let visualIdx = availableCells[Math.floor(Math.random() * availableCells.length)];
+        cells[visualIdx].classList.add('highlight');
+        playClick(); 
+        rounds++;
+        
+        if (rounds < maxRounds) {
+            speed += rounds * 2; 
+            setTimeout(() => {
+                cells[visualIdx].classList.remove('highlight');
+                step();
+            }, speed);
+        } else {
+            setTimeout(() => {
+                cells[visualIdx].classList.remove('highlight'); 
+                clickCell(visualIdx); 
+                isSpinning = false;
+                document.getElementById('spinBtn').disabled = false;
+            }, 500);
+        }
+    }
+    step();
+  }
+
+  function clickCell(i) {
+    if(state[i]) return;
+    activeIdx = i;
+    let q = questions[i];
+    document.getElementById('qTitle').innerText = turn==='green' ? "سؤال للفريق الأخضر 🟢" : "سؤال للفريق الأزرق 🔵";
+    document.getElementById('qText').innerText = q.t;
+    const opts = document.getElementById('qOptions'); opts.innerHTML = '';
+    let choices = q.o.map((o, idx) => ({txt:o, correct: idx===q.a}));
+    choices.sort(()=>Math.random()-0.5);
+    choices.forEach(c => {
+      let b = document.createElement('button');
+      b.innerText = c.txt;
+      b.onclick = () => answer(c.correct);
+      opts.appendChild(b);
+    });
+    document.getElementById('qModal').style.display = 'flex';
+  }
+
+  function answer(isCorrect) {
+    document.getElementById('qModal').style.display = 'none';
+    const cells = document.querySelectorAll('.hex');
+    if(isCorrect) {
+      playCorrect();
+      state[activeIdx] = turn;
+      cells[activeIdx].classList.add(turn);
+      cells[activeIdx].innerText = "✔";
+      scores[turn]++;
+      document.getElementById(turn==='green'?'scoreGreen':'scoreBlue').innerText = scores[turn];
+      if(checkWin(turn)) {
+        setTimeout(()=>{
+          document.getElementById('winnerText').innerText = turn==='green'?"فاز الفريق الأخضر!":"فاز الفريق الأزرق!";
+          document.getElementById('winnerModal').style.display = 'flex';
+          startFireworksLoop();
+          playTone(523, 'square', 0.2); setTimeout(()=>playTone(659, 'square', 0.2), 150);
+        }, 500);
+        return;
+      }
+    } else {
+      playWrong();
+      state[activeIdx] = 'blocked';
+      cells[activeIdx].classList.add('blocked');
+      cells[activeIdx].innerText = "X";
+    }
+    turn = turn==='green'?'blue':'green';
+    const disp = document.getElementById('turnDisplay');
+    disp.innerText = turn==='green'?"الدور: الأخضر 🟢":"الدور: الأزرق 🔵";
+    disp.style.backgroundColor = turn==='green'?"#27ae60":"#2980b9";
+  }
+
+  function closeModal() { document.getElementById('qModal').style.display = 'none'; }
+
+  function checkWin(team) {
+    let size = GRID_SIZE;
+    let starts = [];
+    for(let i=0; i<size; i++) {
+        let idx = team === 'green' ? i * size : i; 
+        if(state[idx] === team) starts.push(idx);
+    }
+    let queue = [...starts];
+    let visited = new Set(starts);
+    while(queue.length) {
+        let curr = queue.shift();
+        let r = Math.floor(curr/size);
+        let c = curr%size;
+        if(team === 'green' && c === size-1) return true;
+        if(team === 'blue' && r === size-1) return true;
+        let neighbors = [];
+        if(c > 0) neighbors.push(curr - 1);
+        if(c < size - 1) neighbors.push(curr + 1);
+        if(r > 0) neighbors.push(curr - size);
+        if(r < size - 1) neighbors.push(curr + size);
+        if(r > 0 && c < size - 1) neighbors.push((r-1)*size + c + 1);
+        if(r < size - 1 && c > 0) neighbors.push((r+1)*size + c - 1);
+        for(let n of neighbors) {
+            if(state[n] === team && !visited.has(n)) {
+                visited.add(n);
+                queue.push(n);
+            }
+        }
+    }
+    return false;
+  }
+</script>
+</body>
+</html>
